@@ -1,0 +1,221 @@
+{
+  "atualizado": "2026-12-05T18:00:00-03:00",
+  "categorias": {
+    "skincare": "Skincare",
+    "cabelo": "Cabelo",
+    "maquiagem": "Maquiagem",
+    "perfume": "Perfumes",
+    "corpo": "Corpo e banho",
+    "unhas": "Unhas"
+  },
+  "ofertas": [
+    {
+      "id": "of008",
+      "slug": "kit-protetor-solar-nivea-sun-fps-50",
+      "status": "ativo",
+      "nome": "Kit Protetor Solar Nivea Sun FPS 50 (200 ml + 100 ml)",
+      "categoria": "skincare",
+      "preco": 49.42,
+      "precoAnterior": {
+        "valor": 85.4,
+        "fonte": "Preço riscado exibido no anúncio do Mercado Livre na conferência"
+      },
+      "destaque": "Dois protetores FPS 50 para o verão inteiro.",
+      "link": "https://meli.la/2xtXcDW",
+      "imagem": "https://http2.mlstatic.com/D_NQ_NP_2X_755009-MLA123142455633_122026-F.webp",
+      "cupom": null,
+      "freteGratis": null,
+      "terminaEm": null,
+      "conferidoEm": "2026-12-05T18:00:00-03:00",
+      "adicionadoEm": "2026-12-05T18:00:00-03:00",
+      "historico": [
+        {
+          "data": "2026-12-05T18:00:00-03:00",
+          "preco": 49.42
+        }
+      ]
+    },
+    {
+      "id": "of007",
+      "slug": "body-splash-xerosa-baunilha-doce-200-ml",
+      "status": "ativo",
+      "nome": "Body Splash Xêrosa Baunilha Doce 200 ml",
+      "categoria": "perfume",
+      "preco": 32.3,
+      "precoAnterior": {
+        "valor": 53.29,
+        "fonte": "Preço riscado exibido no anúncio do Mercado Livre na conferência"
+      },
+      "destaque": "Perfume de baunilha para corpo e cabelo. Nota 4,8 no Mercado Livre.",
+      "link": "https://meli.la/1uadfui",
+      "imagem": "https://http2.mlstatic.com/D_NQ_NP_2X_712271-MLA93088781420_092025-F.webp",
+      "cupom": null,
+      "freteGratis": null,
+      "terminaEm": null,
+      "conferidoEm": "2026-12-05T18:00:00-03:00",
+      "adicionadoEm": "2026-12-05T18:00:00-03:00",
+      "historico": [
+        {
+          "data": "2026-12-05T18:00:00-03:00",
+          "preco": 32.3
+        }
+      ]
+    },
+    {
+      "id": "of006",
+      "slug": "paleta-de-sombras-ruby-rose-dear-diary",
+      "status": "ativo",
+      "nome": "Paleta de Sombras Ruby Rose Dear Diary",
+      "categoria": "maquiagem",
+      "preco": 50.48,
+      "precoAnterior": {
+        "valor": 78.9,
+        "fonte": "Preço riscado exibido no anúncio do Mercado Livre na conferência"
+      },
+      "destaque": "Vendida pela loja oficial Ruby Rose. Nota 4,8 no Mercado Livre.",
+      "link": "https://meli.la/2NLLv6o",
+      "imagem": "https://http2.mlstatic.com/D_NQ_NP_2X_931122-MLA104435780769_012026-F.webp",
+      "cupom": null,
+      "freteGratis": null,
+      "terminaEm": null,
+      "conferidoEm": "2026-12-05T18:00:00-03:00",
+      "adicionadoEm": "2026-12-05T18:00:00-03:00",
+      "historico": [
+        {
+          "data": "2026-12-05T18:00:00-03:00",
+          "preco": 50.48
+        }
+      ]
+    },
+    {
+      "id": "of005",
+      "slug": "kit-facial-kokeshi-3-passos",
+      "status": "ativo",
+      "nome": "Kit Facial Kokeshi 3 Passos",
+      "categoria": "skincare",
+      "preco": 59.9,
+      "precoAnterior": {
+        "valor": 80.9,
+        "fonte": "Preço riscado exibido no anúncio do Mercado Livre na conferência"
+      },
+      "destaque": "Olhos, pele e colágeno num kit só. Loja oficial.",
+      "link": "https://meli.la/19uXQCV",
+      "imagem": "https://http2.mlstatic.com/D_NQ_NP_2X_980292-MLA115592849216_092026-F.webp",
+      "cupom": null,
+      "freteGratis": null,
+      "terminaEm": null,
+      "conferidoEm": "2026-12-05T18:00:00-03:00",
+      "adicionadoEm": "2026-12-05T18:00:00-03:00",
+      "historico": [
+        {
+          "data": "2026-12-05T18:00:00-03:00",
+          "preco": 59.9
+        }
+      ]
+    },
+    {
+      "id": "of004",
+      "slug": "body-splash-ciclo-hello-nah-cardoso-200",
+      "status": "ativo",
+      "nome": "Body Splash Ciclo Hello Nah Cardoso 200 ml",
+      "categoria": "perfume",
+      "preco": 59.99,
+      "precoAnterior": {
+        "valor": 78.9,
+        "fonte": "Preço riscado exibido no anúncio do Mercado Livre na conferência"
+      },
+      "destaque": "Vendido pela loja oficial Ciclo. Nota 4,8 no Mercado Livre.",
+      "link": "https://meli.la/23Z3jWZ",
+      "imagem": "https://http2.mlstatic.com/D_NQ_NP_2X_611354-MLA79350033280_092024-F.webp",
+      "cupom": null,
+      "freteGratis": null,
+      "terminaEm": null,
+      "conferidoEm": "2026-12-05T18:00:00-03:00",
+      "adicionadoEm": "2026-12-05T18:00:00-03:00",
+      "historico": [
+        {
+          "data": "2026-12-05T18:00:00-03:00",
+          "preco": 59.99
+        }
+      ]
+    },
+    {
+      "id": "of003",
+      "slug": "presente-natura-tododia-sabonetes-coracoes-4-barras",
+      "status": "ativo",
+      "nome": "Presente Natura Tododia Sabonetes Corações (4 barras)",
+      "categoria": "corpo",
+      "preco": 58.12,
+      "precoAnterior": {
+        "valor": 74.9,
+        "fonte": "Preço riscado exibido no anúncio do Mercado Livre na conferência"
+      },
+      "destaque": "Presente de Natal pronto. Nota 5,0 no Mercado Livre.",
+      "link": "https://meli.la/2siwcMX",
+      "imagem": "https://http2.mlstatic.com/D_NQ_NP_2X_982611-MLA99442298756_112025-F.webp",
+      "cupom": null,
+      "freteGratis": null,
+      "terminaEm": null,
+      "conferidoEm": "2026-12-05T18:00:00-03:00",
+      "adicionadoEm": "2026-12-05T18:00:00-03:00",
+      "historico": [
+        {
+          "data": "2026-12-05T18:00:00-03:00",
+          "preco": 58.12
+        }
+      ]
+    },
+    {
+      "id": "of002",
+      "slug": "po-compacto-matte-vult-v410",
+      "status": "ativo",
+      "nome": "Pó Compacto Matte Vult V410",
+      "categoria": "maquiagem",
+      "preco": 44,
+      "precoAnterior": {
+        "valor": 55,
+        "fonte": "Preço riscado exibido no anúncio do Mercado Livre na conferência"
+      },
+      "destaque": "Acabamento matte. Nota 4,9 no Mercado Livre com mais de 5 mil vendidos.",
+      "link": "https://meli.la/1zk8H9K",
+      "imagem": "https://http2.mlstatic.com/D_NQ_NP_2X_634506-MLA92802421695_092025-F.webp",
+      "cupom": null,
+      "freteGratis": null,
+      "terminaEm": null,
+      "conferidoEm": "2026-12-05T18:00:00-03:00",
+      "adicionadoEm": "2026-12-05T18:00:00-03:00",
+      "historico": [
+        {
+          "data": "2026-12-05T18:00:00-03:00",
+          "preco": 44
+        }
+      ]
+    },
+    {
+      "id": "of001",
+      "slug": "kit-morango-irresistivel-mini-eudora-2-itens",
+      "status": "ativo",
+      "nome": "Kit Morango Irresistível Mini Eudora (2 itens)",
+      "categoria": "corpo",
+      "preco": 49.9,
+      "precoAnterior": {
+        "valor": 59.9,
+        "fonte": "Preço riscado exibido no anúncio do Mercado Livre na conferência"
+      },
+      "destaque": "Kit de Natal da loja oficial Eudora. Nota 4,9 no Mercado Livre.",
+      "link": "https://meli.la/2yPz7rF",
+      "imagem": "https://http2.mlstatic.com/D_NQ_NP_2X_942170-MLB116606187988_092026-F.webp",
+      "cupom": null,
+      "freteGratis": null,
+      "terminaEm": null,
+      "conferidoEm": "2026-12-05T18:00:00-03:00",
+      "adicionadoEm": "2026-12-05T18:00:00-03:00",
+      "historico": [
+        {
+          "data": "2026-12-05T18:00:00-03:00",
+          "preco": 49.9
+        }
+      ]
+    }
+  ]
+}
