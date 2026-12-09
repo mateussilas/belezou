@@ -308,11 +308,16 @@ h2{font-size:clamp(26px,3.2vw,38px)}
   .produto .foto img{max-width:230px}
   .trilha{padding-top:12px;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .produto .acts{flex-direction:column}
-  .barra{display:grid;grid-template-columns:repeat(4,1fr);position:fixed;left:0;right:0;bottom:0;z-index:50;background:rgba(250,245,239,.96);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--linha);padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
+  .barra{display:grid;grid-template-columns:50px 62px minmax(0,1fr) minmax(0,1fr);gap:5px;align-items:center;position:fixed;left:0;right:0;bottom:0;z-index:50;background:rgba(250,245,239,.96);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--linha);padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
   .barra a,.barra button{display:grid;justify-items:center;gap:3px;min-height:56px;padding:7px 0 5px;border:0;background:none;color:var(--cacau3);font:600 11px/1 var(--sans);text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent;position:relative}
   .barra [aria-current=page]{color:var(--cacau)}
   .barra [aria-current=page]::before{content:"";position:absolute;top:-4px;left:32%;right:32%;height:3px;background:var(--ouro);border-radius:0 0 3px 3px}
-  .barra .ponto::after{content:"";position:absolute;top:6px;left:calc(50% + 7px);width:8px;height:8px;border-radius:50%;background:#2FB565;box-shadow:0 0 0 2px var(--creme)}
+  .barra .canal-fixo{display:flex;align-items:center;justify-content:center;gap:6px;min-height:48px;padding:6px;border-radius:12px;color:#fff;font:700 13px/1.1 var(--sans);min-width:0;text-align:left}
+  .barra .canal-fixo small{display:block;font-size:10px;font-weight:500;opacity:.9;letter-spacing:.01em}
+  .barra .canal-fixo svg{flex:none;width:20px;height:20px}
+  .barra .canal-fixo.wa{background:#0F7A41}
+  .barra .canal-fixo.tg{background:#1A6FAA}
+  .barra .canal-fixo:active{transform:scale(.97)}
   .folha{margin:auto auto 0;border-radius:20px 20px 0 0;width:100%;max-width:none;animation:sobe .26s var(--ease)}
   #aviso-toast{bottom:calc(84px + env(safe-area-inset-bottom))}
 }
