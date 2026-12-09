@@ -18,7 +18,7 @@
     return d;
   }
 
-  let dados = { categorias: {}, ofertas: [] }, aba = 'ofertas', filtro = 'ativo', busca = '';
+  let dados = { categorias: {}, ofertas: [] }, aba = 'ofertas', filtro = 'ativo', busca = '', periodo = 7, serie = 'canal';
 
   // ---------- acesso ----------
   const telaAcesso = (fase) => {
@@ -53,7 +53,7 @@
     <header class="p-topo"><div class="wrap">
       <a class="marca" href="/" target="_blank" rel="noopener"><b>Belezou</b><span class="selo-p">Painel</span></a>
       <nav class="p-abas" aria-label="Seções do painel">
-        ${[['ofertas', 'Ofertas'], ['categorias', 'Categorias'], ['posts', 'Posts'], ['historico', 'Histórico']].map(([k, v]) => `<button type="button" data-aba="${k}" ${aba === k ? 'aria-current="page"' : ''}>${v}</button>`).join('')}
+        ${[['desempenho', 'Desempenho'], ['ofertas', 'Ofertas'], ['categorias', 'Categorias'], ['posts', 'Posts'], ['historico', 'Histórico']].map(([k, v]) => `<button type="button" data-aba="${k}" ${aba === k ? 'aria-current="page"' : ''}>${v}</button>`).join('')}
       </nav>
       <button class="btn claro sair" type="button" data-acao="sair">Sair</button>
     </div></header>
@@ -211,8 +211,101 @@
       <table class="historico"><thead><tr><th>Quando</th><th>Ação</th><th>Detalhe</th></tr></thead><tbody>${itens.map(i => `<tr><td>${fmt(i.quando)}</td><td>${esc(ACAO[i.acao] || i.acao)}</td><td>${esc(i.resumo)}</td></tr>`).join('')}</tbody></table>`);
   }
 
+  // ---------- desempenho ----------
+  const NOME_ORIGEM = { instagram: 'Instagram', whatsapp: 'WhatsApp', telegram: 'Telegram', google: 'Google', busca: 'Outros buscadores', facebook: 'Facebook', tiktok: 'TikTok', direto: 'Direto ou app sem origem', interno: 'Navegação no próprio site', outro: 'Outros sites' };
+  const NOME_LUGAR = { barra: 'botões fixos do celular', lista: 'lista de canais', banner: 'convite do banner', topo: 'botão do topo', rodape: 'rodapé', outro: 'outro lugar' };
+  const n0 = v => Number(v || 0).toLocaleString('pt-BR');
+  const taxa = (a, b) => b ? (a / b * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%' : '—';
+  const variacao = (agora, antes) => {
+    if (!antes) return '';
+    const d = Math.round((agora - antes) / antes * 100);
+    return `<small class="var ${d >= 0 ? 'sobe' : 'desce'}">${d >= 0 ? '▲' : '▼'} ${Math.abs(d)}% vs. ${periodo} dias antes</small>`;
+  };
+  const diaCurto = d => d.slice(8, 10) + '/' + d.slice(5, 7);
+
+  async function telaDesempenho() {
+    app.innerHTML = moldura('<h1>Desempenho</h1><p class="carregando">Carregando…</p>');
+    const d = await api('desempenho?dias=' + periodo);
+    const soma = (tipo, filtro = () => true) => d.metricas.filter(r => r.tipo === tipo && filtro(r)).reduce((a, r) => a + r.n, 0);
+    const vis = d.visitantesDia.reduce((a, r) => a + r.n, 0);
+    const views = soma('view'), ml = soma('ml');
+    const wa = soma('canal', r => r.chave === 'whatsapp'), tg = soma('canal', r => r.chave === 'telegram'), ig = soma('canal', r => r.chave === 'instagram');
+    const canais = wa + tg;
+
+    // série diária
+    const dias = []; for (let i = d.dias - 1; i >= 0; i--) { const t = new Date(Date.parse(d.fim + 'T12:00:00Z') - i * 864e5); dias.push(t.toISOString().slice(0, 10)); }
+    const porDia = {
+      canal: Object.fromEntries(dias.map(x => [x, soma('canal', r => r.dia === x && r.chave !== 'instagram')])),
+      visitantes: Object.fromEntries(dias.map(x => [x, (d.visitantesDia.find(r => r.dia === x) || {}).n || 0])),
+      ml: Object.fromEntries(dias.map(x => [x, soma('ml', r => r.dia === x)]))
+    };
+    const ROT = { canal: 'Cliques para entrar no WhatsApp ou Telegram', visitantes: 'Visitantes', ml: 'Cliques para o Mercado Livre' };
+    const vals = dias.map(x => porDia[serie][x]), max = Math.max(1, ...vals);
+    const grafico = `<figure class="graf" aria-label="${ROT[serie]} por dia">
+      <figcaption><b>${ROT[serie]} por dia</b><span>máximo ${n0(Math.max(...vals))}</span></figcaption>
+      <div class="barras ${dias.length > 40 ? 'densas' : ''}" role="list">${dias.map((x, i) => `<div class="col" role="listitem" tabindex="0" data-dica="${diaCurto(x)}: ${n0(vals[i])}" aria-label="${diaCurto(x)}: ${n0(vals[i])}"><i data-h="${vals[i] ? Math.max(3, vals[i] / max * 100).toFixed(1) : 0}"></i></div>`).join('')}</div>
+      <div class="eixo"><span>${diaCurto(dias[0])}</span><span>${diaCurto(dias[Math.floor(dias.length / 2)])}</span><span>${diaCurto(dias[dias.length - 1])}</span></div>
+      <div class="dica" hidden></div>
+    </figure>`;
+
+    // onde clicam para entrar
+    const lugares = {};
+    d.metricas.filter(r => r.tipo === 'canal' && r.chave !== 'instagram').forEach(r => { const [pg, lg] = r.origem.split(':'); const k = (NOME_LUGAR[lg] || lg) + (pg === 'oferta' ? ' (página de oferta)' : ' (página inicial)'); lugares[k] = lugares[k] || { wa: 0, tg: 0 }; lugares[k][r.chave === 'whatsapp' ? 'wa' : 'tg'] += r.n; });
+    const linLug = Object.entries(lugares).sort((a, b) => (b[1].wa + b[1].tg) - (a[1].wa + a[1].tg));
+
+    // ofertas
+    const porId = Object.fromEntries(d.ofertas.map(o => [o.id, o])), porSlug = Object.fromEntries(d.ofertas.map(o => [o.slug, o]));
+    const ofs = {};
+    const of = o => (ofs[o.id] = ofs[o.id] || { o, ml: 0, views: 0, part: 0 });
+    d.metricas.forEach(r => {
+      if (r.tipo === 'ml' && porId[r.chave]) of(porId[r.chave]).ml += r.n;
+      if (r.tipo === 'view' && r.chave.startsWith('oferta:') && porSlug[r.chave.slice(7)]) of(porSlug[r.chave.slice(7)]).views += r.n;
+      if (r.tipo === 'partilha' && porSlug[r.chave]) of(porSlug[r.chave]).part += r.n;
+    });
+    const linOf = Object.values(ofs).sort((a, b) => b.ml - a.ml || b.views - a.views).slice(0, 15);
+    const totOrig = d.origens.reduce((a, r) => a + r.n, 0);
+    const semDados = !vis && !views && !canais && !ml;
+
+    app.innerHTML = moldura(`
+      <div class="p-cab"><div><h1>Desempenho</h1><p>${diaCurto(d.inicio)} a ${diaCurto(d.fim)} · horário de Brasília</p></div>
+        <div class="seg" role="group" aria-label="Período">${[7, 30, 90].map(p => `<button type="button" data-periodo="${p}" aria-pressed="${p === periodo}">${p} dias</button>`).join('')}</div></div>
+      ${semDados ? '<p class="aviso-p">Ainda não há números neste período. A contagem começou com esta versão do site: abra o site no celular e toque num botão de canal para ver o primeiro registro aparecer.</p>' : ''}
+      <div class="kpis">
+        <div class="kpi principal"><span>Cliques para entrar nos canais</span><b>${n0(canais)}</b><small>WhatsApp ${n0(wa)} · Telegram ${n0(tg)}${ig ? ` · Instagram ${n0(ig)}` : ''}</small>${variacao(canais, d.anterior.canal)}</div>
+        <div class="kpi"><span>Visitantes</span><b>${n0(vis)}</b><small>pessoas diferentes por dia, somadas</small>${variacao(vis, d.anterior.visitantes)}</div>
+        <div class="kpi"><span>Taxa de entrada</span><b>${taxa(canais, vis)}</b><small>cliques nos canais ÷ visitantes</small></div>
+        <div class="kpi"><span>Páginas vistas</span><b>${n0(views)}</b>${variacao(views, d.anterior.view)}</div>
+        <div class="kpi"><span>Cliques para o Mercado Livre</span><b>${n0(ml)}</b><small>${taxa(ml, vis)} dos visitantes</small>${variacao(ml, d.anterior.ml)}</div>
+      </div>
+      <div class="seg serie" role="group" aria-label="O que mostrar no gráfico">${Object.entries({ canal: 'Canais', visitantes: 'Visitantes', ml: 'Mercado Livre' }).map(([k, v]) => `<button type="button" data-serie="${k}" aria-pressed="${k === serie}">${v}</button>`).join('')}</div>
+      ${grafico}
+      <div class="duas">
+        <section class="bloco"><h2>De onde vêm os visitantes</h2>
+          ${d.origens.length ? `<table class="tab-p"><thead><tr><th>Origem</th><th>Visitantes</th><th>%</th></tr></thead><tbody>${d.origens.map(r => `<tr><td>${esc(NOME_ORIGEM[r.origem] || r.origem)}</td><td>${n0(r.n)}</td><td>${taxa(r.n, totOrig)}</td></tr>`).join('')}</tbody></table>` : '<p class="vazio-p">Sem visitas no período.</p>'}
+          <p class="nota">Para saber quem veio do Instagram mesmo quando o app esconde a origem, use na bio: <code>belezou.pages.dev/?utm_source=instagram</code></p>
+        </section>
+        <section class="bloco"><h2>Onde clicam para entrar nos canais</h2>
+          ${linLug.length ? `<table class="tab-p"><thead><tr><th>Lugar</th><th>WhatsApp</th><th>Telegram</th></tr></thead><tbody>${linLug.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${n0(v.wa)}</td><td>${n0(v.tg)}</td></tr>`).join('')}</tbody></table>` : '<p class="vazio-p">Nenhum clique nos canais no período.</p>'}
+        </section>
+      </div>
+      <section class="bloco"><h2>Ofertas mais clicadas</h2>
+        ${linOf.length ? `<table class="tab-p"><thead><tr><th>Oferta</th><th>Cliques no ML</th><th>Visitas</th><th class="opc">Compart.</th></tr></thead><tbody>${linOf.map(x => `<tr><td>${esc(x.o.nome)}${x.o.status !== 'ativo' ? ' <small>(fora do site)</small>' : ''}</td><td>${n0(x.ml)}</td><td>${n0(x.views)}</td><td class="opc">${n0(x.part)}</td></tr>`).join('')}</tbody></table>` : '<p class="vazio-p">Nenhum clique em ofertas no período.</p>'}
+      </section>
+      <section class="bloco notas"><h2>Como ler estes números</h2><ul>
+        <li><b>Canais:</b> contamos o toque no botão. Quem de fato entrou você vê no próprio WhatsApp e Telegram (número de seguidores do canal).</li>
+        <li><b>Vendas e comissões não aparecem aqui</b>, e o painel não faz estimativas. Os números reais estão no painel de afiliados do Mercado Livre.</li>
+        <li>A contagem não usa cookies nem guarda IP. Bloqueadores de anúncio e robôs ficam de fora, então os números podem ser um pouco menores que a realidade.</li>
+      </ul></section>`);
+
+    const fig = app.querySelector('.graf'), dica = fig.querySelector('.dica');
+    fig.querySelectorAll('i[data-h]').forEach(i => { i.style.height = i.dataset.h + '%'; });
+    const mostra = el => { const r = el.getBoundingClientRect(), f = fig.getBoundingClientRect(); dica.textContent = el.dataset.dica; dica.hidden = false; dica.style.left = Math.min(Math.max(r.left - f.left + r.width / 2, 40), f.width - 40) + 'px'; el.classList.add('on'); };
+    const esconde = el => { dica.hidden = true; el.classList.remove('on'); };
+    fig.querySelectorAll('.col').forEach(el => { el.addEventListener('pointerenter', () => mostra(el)); el.addEventListener('pointerleave', () => esconde(el)); el.addEventListener('focus', () => mostra(el)); el.addEventListener('blur', () => esconde(el)); });
+  }
+
   // ---------- navegação ----------
-  const desenhar = () => ({ ofertas: telaOfertas, categorias: telaCategorias, posts: telaPosts, historico: telaHistorico }[aba])();
+  const desenhar = () => ({ desempenho: telaDesempenho, ofertas: telaOfertas, categorias: telaCategorias, posts: telaPosts, historico: telaHistorico }[aba])();
   async function recarregar() { dados = await api('ofertas'); desenhar(); }
   async function iniciar() {
     try { const { fase } = await api('estado'); if (fase !== 'painel') return telaAcesso(fase); await recarregar(); }
@@ -223,6 +316,8 @@
     const t = e.target.closest('button, a'); if (!t || t.closest('dialog')) return;
     if (t.dataset.aba) { aba = t.dataset.aba; desenhar(); return; }
     if (t.dataset.filtro) { filtro = t.dataset.filtro; telaOfertas(); return; }
+    if (t.dataset.periodo) { periodo = +t.dataset.periodo; telaDesempenho().catch(x => toast(x.message)); return; }
+    if (t.dataset.serie) { serie = t.dataset.serie; telaDesempenho().catch(x => toast(x.message)); return; }
     if (t.dataset.copiarDe) { try { await navigator.clipboard.writeText(document.getElementById(t.dataset.copiarDe).textContent); toast('Texto copiado.'); } catch (_) { toast('Selecione o texto e copie.'); } return; }
     const a = t.dataset.acao; if (!a) return;
     const o = dados.ofertas.find(x => x.id === t.dataset.id);

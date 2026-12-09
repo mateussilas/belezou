@@ -5,6 +5,16 @@
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 
+  // contador próprio (sem cookies): só conta quantos, nunca quem
+  const PAG = location.pathname.startsWith('/oferta/') ? 'oferta:' + location.pathname.slice(8).replace(/\/$/, '') : 'home';
+  const evento = (t, k, l) => {
+    try {
+      const corpo = JSON.stringify({ t, k, l, p: PAG, r: t === 'view' ? document.referrer : '', u: t === 'view' ? new URLSearchParams(location.search).get('utm_source') || '' : '' });
+      if (!(navigator.sendBeacon && navigator.sendBeacon('/api/evento', new Blob([corpo], { type: 'text/plain' })))) fetch('/api/evento', { method: 'POST', body: corpo, keepalive: true }).catch(() => {});
+    } catch (_) {}
+  };
+  if (location.pathname === '/' || PAG !== 'home') evento('view', PAG);
+
   // aviso rápido
   const toast = t => { const el = $('#aviso-toast'); if (!el) return; el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2800); };
 
@@ -84,6 +94,10 @@
   // cliques
   document.addEventListener('click', e => {
     const t = e.target.closest('button, a'); if (!t) return;
+    if (t.dataset.canal) evento('canal', t.dataset.canal, t.dataset.lugar);
+    if (t.dataset.compra) evento('ml', t.dataset.compra);
+    if (t.dataset.partilha) evento('partilha', t.dataset.partilha);
+    if (t.dataset.copiar) evento('cupom', t.dataset.copiar);
     if (t.dataset.abrir) { e.preventDefault(); abrir(t.dataset.abrir); return; }
     if (t.dataset.copiar) { copiar(t.dataset.copiar, `Cupom ${t.dataset.copiar} copiado. Cole no carrinho do Mercado Livre.`); return; }
     if (t.dataset.partilha) { partilhar(t); return; }
