@@ -1,5 +1,5 @@
 // Belezou · API do painel. Toda rota, menos estado/cadastro/entrar, exige sessão válida.
-import { preparar, carregarDados, paraLinha, daLinha, auditar, COLS } from '../../../lib/db.mjs';
+import { preparar, carregarDados, paraLinha, daLinha, auditar, COLS, diaBR } from '../../../lib/db.mjs';
 import { validaOferta, TETO } from '../../../lib/site.mjs';
 import { bloqueado, falhou, temAdmin, cadastroAberto, criarAdmin, confereSenha, abrirSessao, sessaoValida, fecharSessao, mesmaOrigem } from '../../../lib/auth.mjs';
 import { json } from '../../../lib/resp.mjs';
@@ -159,6 +159,23 @@ export async function onRequest(ctx) {
   if (caminho === 'auditoria' && m === 'GET') {
     const r = await env.DB.prepare('SELECT id, quando, acao, oferta_id, resumo FROM auditoria ORDER BY id DESC LIMIT 200').all();
     return json({ itens: r.results });
+  }
+  // ---------- desempenho (só contagens reais; vendas não aparecem aqui) ----------
+  if (caminho === 'desempenho' && m === 'GET') {
+    const dias = [7, 30, 90].includes(+new URL(request.url).searchParams.get('dias')) ? +new URL(request.url).searchParams.get('dias') : 7;
+    const hoje = Date.now(), inicio = diaBR(hoje - (dias - 1) * 864e5), antes = diaBR(hoje - (2 * dias - 1) * 864e5);
+    const [vd, vo, mt, va, ma, of] = await env.DB.batch([
+      env.DB.prepare('SELECT dia, COUNT(*) AS n FROM visitantes WHERE dia >= ? GROUP BY dia').bind(inicio),
+      env.DB.prepare('SELECT origem, COUNT(*) AS n FROM visitantes WHERE dia >= ? GROUP BY origem ORDER BY n DESC').bind(inicio),
+      env.DB.prepare('SELECT dia, tipo, chave, origem, n FROM metricas WHERE dia >= ?').bind(inicio),
+      env.DB.prepare('SELECT COUNT(*) AS n FROM visitantes WHERE dia >= ? AND dia < ?').bind(antes, inicio),
+      env.DB.prepare("SELECT tipo, SUM(n) AS n FROM metricas WHERE dia >= ? AND dia < ? AND NOT (tipo = 'canal' AND chave = 'instagram') GROUP BY tipo").bind(antes, inicio),
+      env.DB.prepare('SELECT id, slug, nome, status FROM ofertas')
+    ]);
+    // limpeza ocasional: códigos diários de visitantes com mais de 400 dias
+    if (Math.random() < 0.05) ctx.waitUntil(env.DB.prepare('DELETE FROM visitantes WHERE dia < ?').bind(diaBR(hoje - 400 * 864e5)).run());
+    const anterior = { visitantes: va.results[0]?.n || 0, ...Object.fromEntries(ma.results.map(r => [r.tipo, r.n])) };
+    return json({ dias, inicio, fim: diaBR(hoje), visitantesDia: vd.results, origens: vo.results, metricas: mt.results, anterior, ofertas: of.results });
   }
   if (caminho === 'verificar-link' && m === 'POST') {
     const link = txt(b.link, 500);
