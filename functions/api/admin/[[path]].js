@@ -4,7 +4,7 @@ import { validaOferta, TETO } from '../../../lib/site.mjs';
 import { bloqueado, falhou, temAdmin, cadastroAberto, criarAdmin, confereSenha, abrirSessao, sessaoValida, fecharSessao, mesmaOrigem } from '../../../lib/auth.mjs';
 import { json } from '../../../lib/resp.mjs';
 import { SITE } from '../../../lib/site.mjs';
-import { ajustes, AJUSTES_PADRAO, lerConfig, gravarConfig, garimpar, publicarUma, conferirPrecos, textoPost } from '../../../lib/robo.mjs';
+import { ajustes, AJUSTES_PADRAO, lerConfig, gravarConfig, garimpar, publicarUma, conferirPrecos, textoPost, tokenML } from '../../../lib/robo.mjs';
 
 const erro = (msg, status = 400, extra) => json({ erro: msg, ...extra }, status);
 const agoraIso = () => new Date().toISOString();
@@ -230,6 +230,16 @@ export async function onRequest(ctx) {
     const mb = await (await fetch(base + 'getChatMember?chat_id=' + encodeURIComponent(env.TELEGRAM_CANAL || '@belezou') + '&user_id=' + eu.result.id)).json().catch(() => ({}));
     const pode = mb.ok && (mb.result.status === 'creator' || (mb.result.status === 'administrator' && mb.result.can_post_messages !== false));
     return json({ ok: pode, robo: '@' + eu.result.username, motivo: pode ? '' : 'O robô ainda não é administrador do canal com permissão de publicar.' });
+  }
+  if (caminho === 'robo/sonda' && m === 'POST') {
+    // diagnóstico: testa rotas de LEITURA da API do Mercado Livre com o acesso do robô
+    const c = txt(b.caminho, 300);
+    if (!/^\/(products|highlights|sites|items|categories|users\/me|trends)[\/?]/.test(c + '/')) return erro('Rota não permitida no teste.');
+    try {
+      const tok = await tokenML(env);
+      const r = await fetch('https://api.mercadolibre.com' + c, { headers: { Authorization: 'Bearer ' + tok, Accept: 'application/json' } });
+      return json({ status: r.status, corpo: (await r.text()).slice(0, 4000) });
+    } catch (e) { return erro(e.message, 502); }
   }
   if (caminho === 'robo/rodar' && m === 'POST') {
     try {
