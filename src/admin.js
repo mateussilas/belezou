@@ -53,7 +53,7 @@
     <header class="p-topo"><div class="wrap">
       <a class="marca" href="/" target="_blank" rel="noopener"><b>Belezou</b><span class="selo-p">Painel</span></a>
       <nav class="p-abas" aria-label="Seções do painel">
-        ${[['desempenho', 'Desempenho'], ['ofertas', 'Ofertas'], ['categorias', 'Categorias'], ['posts', 'Posts'], ['historico', 'Histórico']].map(([k, v]) => `<button type="button" data-aba="${k}" ${aba === k ? 'aria-current="page"' : ''}>${v}</button>`).join('')}
+        ${[['desempenho', 'Desempenho'], ['robo', 'Robô'], ['ofertas', 'Ofertas'], ['categorias', 'Categorias'], ['posts', 'Posts'], ['historico', 'Histórico']].map(([k, v]) => `<button type="button" data-aba="${k}" ${aba === k ? 'aria-current="page"' : ''}>${v}</button>`).join('')}
       </nav>
       <button class="btn claro sair" type="button" data-acao="sair">Sair</button>
     </div></header>
@@ -304,11 +304,111 @@
     fig.querySelectorAll('.col').forEach(el => { el.addEventListener('pointerenter', () => mostra(el)); el.addEventListener('pointerleave', () => esconde(el)); el.addEventListener('focus', () => mostra(el)); el.addEventListener('blur', () => esconde(el)); });
   }
 
+  // ---------- robô de ofertas ----------
+  let robo = null, botaoNovo = null;
+  const brlP = n => 'R$ ' + Number(n || 0).toFixed(2).replace('.', ',');
+  const quando = iso => iso ? new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
+  const ROT_STATUS = { nova: 'Esperando link', pronta: 'Pronta para publicar', inelegivel: 'Recusada pelo gerador' };
+  const okNao = (ok, sim, nao) => `<span class="st ${ok ? 'st-ok' : 'st-falta'}">${ok ? '✓ ' + sim : nao}</span>`;
+
+  function codigoBotao(site, chave) {
+    const c = `(async()=>{const B='${site}',K='${chave}';const box=document.createElement('div');box.setAttribute('style','position:fixed;z-index:2147483647;top:16px;right:16px;background:#3E2A23;color:#FAF5EF;padding:14px 18px;border-radius:12px;font:600 14px/1.4 system-ui,sans-serif;max-width:330px;box-shadow:0 8px 24px rgba(0,0,0,.3)');const diz=t=>{box.textContent='Belezou: '+t};document.body.appendChild(box);try{if(!/\/afiliados\/linkbuilder/.test(location.pathname)){diz('abrindo o gerador de links... quando carregar, toque no botão de novo.');location.href='https://www.mercadolivre.com.br/afiliados/linkbuilder';return}diz('buscando as ofertas da fila...');const f=await(await fetch(B+'/api/robo/fila',{method:'POST',body:JSON.stringify({chave:K})})).json();if(f.erro){diz(f.erro);return}if(!f.itens.length){diz('nenhuma oferta esperando link agora. Volte mais tarde.');return}const tag=(document.body.innerText.match(/Etiqueta em uso:\s*(\S+)/)||[])[1];diz('gerando '+f.itens.length+' links no gerador oficial...');const r=await(await fetch('/affiliate-program/api/v2/affiliates/linkbuilder/createLink',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',body:JSON.stringify({urls:f.itens.map(i=>i.url),tag})})).json();const links=(r.urls||[]).map(u=>({origin_url:u.origin_url,short_url:u.short_url,message:u.message}));const s=await(await fetch(B+'/api/robo/links',{method:'POST',body:JSON.stringify({chave:K,links})})).json();diz(s.erro||('pronto! '+s.ok+' links enviados ao Belezou'+(s.ruins?' e '+s.ruins+' produtos recusados pelo gerador':'')+'. O robô publica ao longo do dia.'))}catch(e){diz('deu erro: '+e.message)}setTimeout(()=>box.remove(),15000)})()`;
+    return 'javascript:' + encodeURIComponent(c);
+  }
+
+  async function telaRobo() {
+    if (!robo) app.innerHTML = moldura('<h1>Robô de ofertas</h1><p class="carregando">Carregando…</p>');
+    robo = await api('robo');
+    const r = robo, a = r.ajustes, ct = r.contagem;
+    const passoML = !r.ml.appId || !r.ml.segredo
+      ? `<p>Falta colocar <code>ML_APP_ID</code> e <code>ML_CLIENT_SECRET</code> nas variáveis do projeto na Cloudflare.</p>`
+      : r.ml.conectado ? `<p>Conectado em ${quando(r.ml.conectadoEm)}.</p><button class="btn claro" type="button" data-acao="robo-ml">Conectar de novo</button>`
+      : `<p>Tudo pronto: autorize a leitura de produtos.</p><button class="btn cheio" type="button" data-acao="robo-ml">Conectar Mercado Livre</button>`;
+    const passoTG = r.telegram.token
+      ? `<p>Canal ${esc(r.telegram.canal)}.</p><button class="btn claro" type="button" data-acao="robo-tg">Conferir permissão</button>`
+      : `<p>Falta colocar <code>TELEGRAM_TOKEN</code> nas variáveis do projeto na Cloudflare.</p>`;
+    const passoBotao = botaoNovo
+      ? `<p><b>Arraste este botão para a barra de favoritos</b> do navegador do computador:</p>
+         <p><a class="btn cheio bm" href="${esc(botaoNovo)}" data-acao="robo-arraste">Belezou ⇢ links</a></p>
+         <p class="nota">Uma vez por dia: abra o Mercado Livre (logado) e toque nele. Ele gera os links de toda a fila no gerador oficial e manda para cá.</p>`
+      : `<p>${r.botao ? 'Botão criado.' : 'Ainda não criado.'} Ele gera os links da fila de uma vez, no gerador oficial, usando o seu login no navegador.</p><button class="btn ${r.botao ? 'claro' : 'cheio'}" type="button" data-acao="robo-botao">${r.botao ? 'Criar de novo' : 'Criar botão'}</button>`;
+    const item = x => `<article class="sug">
+      <img src="${esc(x.imagem || '')}" alt="" width="72" height="72" loading="lazy">
+      <div class="sug-txt"><span class="st st-${x.status}">${ROT_STATUS[x.status] || x.status}</span>
+        <b>${esc(x.titulo)}</b>
+        <span><s>${brlP(x.preco_original)}</s> <strong>${brlP(x.preco)}</strong> · ${x.desconto}% off${x.frete_gratis ? ' · frete grátis' : ''}</span>
+        ${x.motivo ? `<small>${esc(x.motivo)}</small>` : ''}${x.link ? `<small>${esc(x.link)}</small>` : ''}
+        <div class="sug-acoes">
+          <a class="btn claro" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">Ver no ML</a>
+          ${x.status === 'pronta' ? `<button class="btn cheio" type="button" data-acao="robo-publicar" data-ml="${esc(x.ml_id)}">Publicar agora</button>` : ''}
+          ${x.status === 'nova' ? `<button class="btn claro" type="button" data-acao="robo-colar" data-ml="${esc(x.ml_id)}">Colar link</button>` : ''}
+          ${x.status === 'inelegivel' ? `<button class="btn claro" type="button" data-acao="robo-voltar" data-ml="${esc(x.ml_id)}">Tentar de novo</button>` : ''}
+          <button class="btn perigo" type="button" data-acao="robo-descartar" data-ml="${esc(x.ml_id)}">Descartar</button>
+        </div></div></article>`;
+    const fala = (k, v) => typeof v === 'string' ? `${k}: ${v}` : k === 'publicar' ? (v.publicou ? 'publicou 1 oferta' : 'não publicou (' + v.motivo + ')') : k === 'garimpo' ? `garimpo achou ${v.novas} novas` : k === 'precos' ? `conferiu ${v.conferidas} preços (${v.mudou} mudaram, ${v.saiu} saíram)` : `${k}: ${JSON.stringify(v)}`;
+    const res = r.resultado ? esc(Object.entries(r.resultado).filter(([k]) => k !== 'quando').map(([k, v]) => fala(k, v)).join(' · ')) : 'ainda não rodou';
+    app.innerHTML = moldura(`
+      <div class="p-cab"><div><h1>Robô de ofertas</h1><p>Garimpa beleza até R$ 60 com desconto real, publica no site e no Telegram e confere os preços todo dia.</p></div>
+        <div class="seg" role="group" aria-label="Robô"><button type="button" data-acao="robo-ligar" aria-pressed="${a.ligado}">Ligado</button><button type="button" data-acao="robo-desligar" aria-pressed="${!a.ligado}">Desligado</button></div></div>
+      <div class="passos">
+        <section class="bloco"><h2>1. Mercado Livre ${okNao(r.ml.conectado, 'conectado', 'falta conectar')}</h2>${passoML}</section>
+        <section class="bloco"><h2>2. Telegram ${okNao(r.telegram.token, 'com token', 'falta token')}</h2>${passoTG}</section>
+        <section class="bloco"><h2>3. Botão do gerador ${okNao(r.botao, 'pronto', 'falta criar')}</h2>${passoBotao}</section>
+      </div>
+      <div class="kpis">
+        <div class="kpi"><span>Esperando link</span><b>${ct.nova || 0}</b></div>
+        <div class="kpi"><span>Prontas para publicar</span><b>${ct.pronta || 0}</b></div>
+        <div class="kpi"><span>Publicadas pelo robô</span><b>${ct.publicada || 0}</b></div>
+        <div class="kpi"><span>Descartadas</span><b>${(ct.descartada || 0) + (ct.vencida || 0)}</b><small>preço mudou, vencidas ou por você</small></div>
+      </div>
+      <section class="bloco"><h2>Ajustes</h2>
+        <form id="f-robo" class="aj-robo">
+          <label>Desconto mínimo (%)<input name="descontoMin" type="number" min="5" max="80" value="${a.descontoMin}"></label>
+          <label>Posts por dia<input name="porDia" type="number" min="1" max="24" value="${a.porDia}"></label>
+          <label>Começa às (h)<input name="inicio" type="number" min="0" max="23" value="${a.inicio}"></label>
+          <label>Termina às (h)<input name="fim" type="number" min="1" max="24" value="${a.fim}"></label>
+          <label class="chk"><input name="telegram" type="checkbox" ${a.telegram ? 'checked' : ''}> Postar no Telegram</label>
+          <button class="btn cheio" type="submit">Salvar ajustes</button>
+        </form>
+        <p class="nota">Última rodada: ${quando(r.resultado && r.resultado.quando)} — ${res}<br>Último garimpo: ${quando(r.garimpoUltimo)} · Última conferência de preços: ${quando(r.precosUltimo)}</p>
+        <div class="sug-acoes"><button class="btn claro" type="button" data-acao="robo-garimpar">Garimpar agora</button><button class="btn claro" type="button" data-acao="robo-precos">Conferir preços agora</button></div>
+      </section>
+      <section class="bloco"><h2>Fila</h2>${r.fila.length ? r.fila.map(item).join('') : '<p class="vazio-p">Nada na fila. O robô garimpa a cada 3 horas, ou toque em Garimpar agora.</p>'}</section>
+      <section class="bloco"><h2>Publicadas recentemente</h2>${r.publicadas.length ? r.publicadas.map((x, i) => `<article class="sug"><img src="${esc(x.imagem || '')}" alt="" width="72" height="72" loading="lazy"><div class="sug-txt"><b>${esc(x.titulo)}</b><span>${brlP(x.preco)} · ${quando(x.publicada_em)} · Telegram: ${esc(String(x.telegram || '—').startsWith('ok') ? 'enviado' : (x.telegram || '—'))}</span><pre id="wa-${i}" class="wa-txt">${esc(x.whatsapp)}</pre><div class="sug-acoes"><button class="btn cheio" type="button" data-copiar-de="wa-${i}">Copiar para o WhatsApp</button></div></div></article>`).join('') : '<p class="vazio-p">Ainda nada publicado pelo robô.</p>'}</section>`);
+    document.getElementById('f-robo').addEventListener('submit', async e => {
+      e.preventDefault(); const f = e.target;
+      try { await api('robo/ajustes', 'POST', { descontoMin: f.descontoMin.value, porDia: f.porDia.value, inicio: f.inicio.value, fim: f.fim.value, telegram: f.telegram.checked }); toast('Ajustes salvos.'); telaRobo(); } catch (x) { toast(x.message); }
+    });
+  }
+
+  async function acaoRobo(a, t) {
+    const ml = t.dataset.ml;
+    if (a === 'robo-ligar' || a === 'robo-desligar') { await api('robo/ajustes', 'POST', { ligado: a === 'robo-ligar' }); toast(a === 'robo-ligar' ? 'Robô ligado.' : 'Robô desligado: não publica nada.'); }
+    if (a === 'robo-ml') { const { url } = await api('robo/ml/conectar', 'POST', {}); location.href = url; return; }
+    if (a === 'robo-tg') { const x = await api('robo/telegram/conferir', 'POST', {}); toast(x.ok ? `Tudo certo: ${x.robo} pode publicar no canal.` : x.motivo); return; }
+    if (a === 'robo-botao') { if (robo.botao && !confirm('Criar um botão novo? O antigo para de funcionar.')) return; const x = await api('robo/chave', 'POST', {}); botaoNovo = codigoBotao(x.site, x.chave); }
+    if (a === 'robo-arraste') { toast('Não clique aqui: arraste o botão para a barra de favoritos.'); return; }
+    if (a === 'robo-garimpar') { toast('Garimpando…'); const x = await api('robo/rodar', 'POST', { acao: 'garimpar' }); toast(`${x.novas} sugestões novas.`); }
+    if (a === 'robo-precos') { toast('Conferindo…'); const x = await api('robo/rodar', 'POST', { acao: 'precos' }); toast(`${x.conferidas} conferidas · ${x.mudou} mudaram de preço · ${x.saiu} saíram do ar.`); }
+    if (a === 'robo-descartar') { await api(`robo/fila/${ml}/descartar`, 'POST', {}); toast('Descartada.'); }
+    if (a === 'robo-voltar') { await api(`robo/fila/${ml}/voltar`, 'POST', {}); toast('Voltou para a fila.'); }
+    if (a === 'robo-publicar') { toast('Conferindo o preço e publicando…'); const x = await api(`robo/fila/${ml}/publicar`, 'POST', {}); toast(x.publicou ? 'Publicada no site' + (String(x.telegram).startsWith('ok') ? ' e no Telegram.' : '.') : 'Não publicada: ' + x.motivo); }
+    if (a === 'robo-colar') {
+      const link = prompt('Gere o link no gerador do Mercado Livre e cole aqui o link curto (https://meli.la/...):');
+      if (!link) return; await api(`robo/fila/${ml}/link`, 'POST', { link: link.trim() }); toast('Link salvo: pronta para publicar.');
+    }
+    await telaRobo();
+  }
+
   // ---------- navegação ----------
-  const desenhar = () => ({ desempenho: telaDesempenho, ofertas: telaOfertas, categorias: telaCategorias, posts: telaPosts, historico: telaHistorico }[aba])();
+  const desenhar = () => ({ desempenho: telaDesempenho, robo: telaRobo, ofertas: telaOfertas, categorias: telaCategorias, posts: telaPosts, historico: telaHistorico }[aba])();
   async function recarregar() { dados = await api('ofertas'); desenhar(); }
   async function iniciar() {
-    try { const { fase } = await api('estado'); if (fase !== 'painel') return telaAcesso(fase); await recarregar(); }
+    try {
+      const { fase } = await api('estado'); if (fase !== 'painel') return telaAcesso(fase);
+      if (location.hash.startsWith('#robo')) { aba = 'robo'; const msg = decodeURIComponent(location.hash.slice(6)); history.replaceState(null, '', '/admin'); if (msg) setTimeout(() => toast(msg === 'ok' ? 'Mercado Livre conectado!' : msg), 400); }
+      await recarregar();
+    }
     catch (x) { app.innerHTML = `<main class="acesso"><div class="cartao"><h1>Não consegui abrir o painel</h1><p>${esc(x.message)}</p><button class="btn cheio" type="button" data-acao="recarregar">Tentar de novo</button></div></main>`; }
   }
 
@@ -320,6 +420,7 @@
     if (t.dataset.serie) { serie = t.dataset.serie; telaDesempenho().catch(x => toast(x.message)); return; }
     if (t.dataset.copiarDe) { try { await navigator.clipboard.writeText(document.getElementById(t.dataset.copiarDe).textContent); toast('Texto copiado.'); } catch (_) { toast('Selecione o texto e copie.'); } return; }
     const a = t.dataset.acao; if (!a) return;
+    if (a.startsWith('robo-')) { e.preventDefault(); try { await acaoRobo(a, t); } catch (x) { toast(x.message); } return; }
     const o = dados.ofertas.find(x => x.id === t.dataset.id);
     try {
       if (a === 'recarregar') location.reload();
