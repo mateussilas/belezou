@@ -3,6 +3,8 @@ import { preparar, carregarDados, paraLinha, daLinha, auditar, COLS, diaBR } fro
 import { validaOferta, TETO } from '../../../lib/site.mjs';
 import { bloqueado, falhou, temAdmin, cadastroAberto, criarAdmin, confereSenha, abrirSessao, sessaoValida, fecharSessao, mesmaOrigem } from '../../../lib/auth.mjs';
 import { json } from '../../../lib/resp.mjs';
+import { SITE } from '../../../lib/site.mjs';
+import { ajustes, AJUSTES_PADRAO, lerConfig, gravarConfig, garimpar, publicarUma, conferirPrecos, textoPost } from '../../../lib/robo.mjs';
 
 const erro = (msg, status = 400, extra) => json({ erro: msg, ...extra }, status);
 const agoraIso = () => new Date().toISOString();
@@ -176,6 +178,80 @@ export async function onRequest(ctx) {
     if (Math.random() < 0.05) ctx.waitUntil(env.DB.prepare('DELETE FROM visitantes WHERE dia < ?').bind(diaBR(hoje - 400 * 864e5)).run());
     const anterior = { visitantes: va.results[0]?.n || 0, ...Object.fromEntries(ma.results.map(r => [r.tipo, r.n])) };
     return json({ dias, inicio, fim: diaBR(hoje), visitantesDia: vd.results, origens: vo.results, metricas: mt.results, anterior, ofertas: of.results });
+  }
+  // ---------- robô de ofertas ----------
+  if (caminho === 'robo' && m === 'GET') {
+    const c = await lerConfig(env, ['ml_refresh', 'ml_conectado_em', 'robo_chave_hash', 'rodada_resultado', 'garimpo_ultimo', 'precos_ultimo']);
+    const [cont, fila, pub] = await env.DB.batch([
+      env.DB.prepare('SELECT status, COUNT(*) AS n FROM fila GROUP BY status'),
+      env.DB.prepare("SELECT * FROM fila WHERE status IN ('nova','pronta','inelegivel') ORDER BY CASE status WHEN 'pronta' THEN 0 WHEN 'nova' THEN 1 ELSE 2 END, desconto DESC LIMIT 60"),
+      env.DB.prepare("SELECT * FROM fila WHERE status = 'publicada' ORDER BY publicada_em DESC LIMIT 15")
+    ]);
+    let resultado = null; try { resultado = JSON.parse(c.rodada_resultado || 'null'); } catch {}
+    return json({
+      ml: { appId: env.ML_APP_ID || '', segredo: !!env.ML_CLIENT_SECRET, conectado: !!c.ml_refresh, conectadoEm: c.ml_conectado_em || null },
+      telegram: { token: !!env.TELEGRAM_TOKEN, canal: env.TELEGRAM_CANAL || '@belezou' },
+      botao: !!c.robo_chave_hash, ajustes: await ajustes(env), resultado, garimpoUltimo: c.garimpo_ultimo || null, precosUltimo: c.precos_ultimo || null,
+      contagem: Object.fromEntries(cont.results.map(r => [r.status, r.n])),
+      fila: fila.results, publicadas: pub.results.map(x => ({ ...x, whatsapp: textoPost(x, x.link) }))
+    });
+  }
+  if (caminho === 'robo/ajustes' && m === 'POST') {
+    const a = { ...AJUSTES_PADRAO, ...(await ajustes(env)) };
+    const int = (v, min, max) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : null; };
+    if (typeof b.ligado === 'boolean') a.ligado = b.ligado;
+    if (typeof b.telegram === 'boolean') a.telegram = b.telegram;
+    if (int(b.descontoMin, 5, 80) !== null) a.descontoMin = int(b.descontoMin, 5, 80);
+    if (int(b.porDia, 1, 24) !== null) a.porDia = int(b.porDia, 1, 24);
+    if (int(b.inicio, 0, 23) !== null) a.inicio = int(b.inicio, 0, 23);
+    if (int(b.fim, 1, 24) !== null) a.fim = int(b.fim, 1, 24);
+    if (a.fim <= a.inicio) return erro('O horário final precisa ser depois do inicial.');
+    await env.DB.batch([gravarConfig(env, 'ajustes', JSON.stringify(a)), auditar(env, 'robo_ajustes', null, JSON.stringify(a))]);
+    return json({ ok: true, ajustes: a });
+  }
+  if (caminho === 'robo/chave' && m === 'POST') {
+    const bytes = crypto.getRandomValues(new Uint8Array(24));
+    const chave = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(chave)))].map(x => x.toString(16).padStart(2, '0')).join('');
+    await env.DB.batch([gravarConfig(env, 'robo_chave_hash', h), auditar(env, 'robo_botao', null, 'Novo botão do gerador criado (o anterior deixou de valer)')]);
+    return json({ ok: true, chave, site: SITE });
+  }
+  if (caminho === 'robo/ml/conectar' && m === 'POST') {
+    if (!env.ML_APP_ID || !env.ML_CLIENT_SECRET) return erro('Antes, coloque ML_APP_ID e ML_CLIENT_SECRET nas variáveis do projeto na Cloudflare.');
+    const st = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join('');
+    await gravarConfig(env, 'ml_estado', st + '|' + (Date.now() + 10 * 60e3)).run();
+    return json({ url: `https://auth.mercadolivre.com.br/authorization?response_type=code&client_id=${encodeURIComponent(env.ML_APP_ID)}&redirect_uri=${encodeURIComponent(SITE + '/api/ml/retorno')}&state=${st}` });
+  }
+  if (caminho === 'robo/telegram/conferir' && m === 'POST') {
+    if (!env.TELEGRAM_TOKEN) return json({ ok: false, motivo: 'Falta TELEGRAM_TOKEN nas variáveis do projeto na Cloudflare.' });
+    const base = `${env.TELEGRAM_API || 'https://api.telegram.org'}/bot${env.TELEGRAM_TOKEN}/`;
+    const eu = await (await fetch(base + 'getMe')).json().catch(() => ({}));
+    if (!eu.ok) return json({ ok: false, motivo: 'O Telegram não reconheceu o token do robô.' });
+    const mb = await (await fetch(base + 'getChatMember?chat_id=' + encodeURIComponent(env.TELEGRAM_CANAL || '@belezou') + '&user_id=' + eu.result.id)).json().catch(() => ({}));
+    const pode = mb.ok && (mb.result.status === 'creator' || (mb.result.status === 'administrator' && mb.result.can_post_messages !== false));
+    return json({ ok: pode, robo: '@' + eu.result.username, motivo: pode ? '' : 'O robô ainda não é administrador do canal com permissão de publicar.' });
+  }
+  if (caminho === 'robo/rodar' && m === 'POST') {
+    try {
+      if (b.acao === 'garimpar') return json({ ok: true, ...(await garimpar(env, { buscas: 3 })) });
+      if (b.acao === 'precos') return json({ ok: true, ...(await conferirPrecos(env)) });
+      return erro('Ação desconhecida.');
+    } catch (e) { return erro(e.message, 502); }
+  }
+  const mf = caminho.match(/^robo\/fila\/([A-Z]{3}[A-Z0-9]{3,20})\/(descartar|link|publicar|voltar)$/);
+  if (mf && m === 'POST') {
+    const [, mlId, acao] = mf;
+    const x = await env.DB.prepare('SELECT * FROM fila WHERE ml_id = ?').bind(mlId).first();
+    if (!x) return erro('Sugestão não encontrada.', 404);
+    if (acao === 'descartar') { await env.DB.prepare("UPDATE fila SET status = 'descartada', motivo = 'descartada por você', atualizada_em = ? WHERE ml_id = ?").bind(agora, mlId).run(); return json({ ok: true }); }
+    if (acao === 'voltar') { await env.DB.prepare("UPDATE fila SET status = 'nova', motivo = NULL, atualizada_em = ? WHERE ml_id = ?").bind(agora, mlId).run(); return json({ ok: true }); }
+    if (acao === 'link') {
+      const link = txt(b.link, 200);
+      if (!/^https:\/\/meli\.la\/[A-Za-z0-9]+$/.test(link)) return erro('Cole o link curto do gerador, no formato https://meli.la/...');
+      await env.DB.prepare("UPDATE fila SET status = 'pronta', link = ?, motivo = NULL, atualizada_em = ? WHERE ml_id = ?").bind(link, agora, mlId).run();
+      return json({ ok: true });
+    }
+    try { return json({ ok: true, ...(await publicarUma(env, mlId, { forcar: true })) }); } catch (e) { return erro(e.message, 502); }
   }
   if (caminho === 'verificar-link' && m === 'POST') {
     const link = txt(b.link, 500);
